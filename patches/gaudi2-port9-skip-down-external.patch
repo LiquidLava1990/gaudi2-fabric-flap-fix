@@ -1,0 +1,16 @@
+--- a/drivers/net/ethernet/intel/hbl_cn/gaudi2/gaudi2_cn_phy.c
++++ b/drivers/net/ethernet/intel/hbl_cn/gaudi2/gaudi2_cn_phy.c
+@@ -2380,6 +2380,13 @@
+ 	u32 card_location, port;
+ 	int rc;
+ 
++	/* LOCAL FLAP FIX (2026-06-23): skip futile reconfig of an uncabled external (scale-out)
++	 * port. A down external port can never train; repeatedly reconfiguring its PHY toggles its
++	 * macro-mate internal port (port 8 -> port 9 via port_9_reinit; HW bug SW-42306) and storms
++	 * the TP=8 scale-up fabric. Revert: restore the .orig.flapfix backup + dkms build. */
++	if (cn_port->eth_enable && !cn_port->pcs_link)
++		return;
++
+ 	if (!hdev->dev_flags.phy_config_fw)
+ 		return;
+ 

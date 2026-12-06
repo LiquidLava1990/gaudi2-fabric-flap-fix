@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Fabric flap mask (on and off)
+Comment=Shows whether the Gaudi 2 fabric flap mask (habanalabs.nic_ports_mask=0x3FFEFF, uncabled port 8 off) is on and flips it. Turn it off before cabling a NIC into port 8. Reboot required. Driver patch and reboot guard untouched.
+Exec=INSTALL_DIR/scripts/toggle_fabric_grub_flap.sh
+Icon=preferences-system-network
+Terminal=false
+Categories=System;

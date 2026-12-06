@@ -63,7 +63,23 @@ sudo reboot
 
 Single parts: `--mask`, `--guard` or `--patch`. Only remove the mask if you are cabling the external scale-out ports; on an uncabled box the storm comes back.
 
-Desktop lever: `scripts/toggle_fabric_grub_flap.sh` shows whether the mask is on and flips it (it calls the apply or revert script with `--mask`, with zenity dialogs). It needs passwordless sudo for those two scripts, or run it from a terminal.
+## On and off: connecting a NIC
+
+The mask is the on and off switch. It only turns off external port 8, so every other port, including any other external port you cable, keeps working with the fix on.
+
+| You want to | Do this | Then |
+|---|---|---|
+| Cable a NIC into port 8 | Turn the mask **off**: `sudo ./scripts/revert_fix.sh --mask`, or the desktop toggle | Reboot, then plug in the cable. Port 8 trains and stops flapping port 9 once it is up. |
+| Go back to an uncabled port 8 | Turn the mask **on**: `sudo ./scripts/apply_fix.sh --mask`, or the desktop toggle | Reboot. |
+
+Leave the driver patch and the reboot guard in place either way. The [driver patch](patches/gaudi2-cable-aware-reconfig-backoff.patch) is the cable-aware part: a newly cabled external port still gets 4 quick retries, so it trains normally, and only a port that stays down drops to one retry every 5 minutes. With the mask off and port 8 still uncabled, the patch is what keeps the storm small.
+
+**Desktop toggle:** `scripts/toggle_fabric_grub_flap.sh` shows whether the mask is on and flips it (it calls the apply or revert script with `--mask`, with zenity dialogs). It needs passwordless sudo for those two scripts, or run it from a terminal. To put it on the desktop as "Fabric flap mask (on and off)":
+
+```bash
+sed "s#INSTALL_DIR#$PWD#g" scripts/fabric-flap-toggle.desktop > ~/.local/share/applications/fabric-flap-toggle.desktop
+cp ~/.local/share/applications/fabric-flap-toggle.desktop ~/Desktop/   # optional desktop icon
+```
 
 ## Check it
 
@@ -89,4 +105,4 @@ bash tests/test_grub_mask.sh     # GRUB add and remove logic on throwaway files
 
 - **Fixed SerDes taps** (`phy_force_first_tx_taps_cfg=1`): about no effect in A/B; the mask alone settled the fabric.
 - **`nic_pcs_fail_threshold` 8 to 30:** applies to Gaudi 1 only. Gaudi 2 retrains through `retry_cnt` and `NIC_PHY_PCS_LINK_DOWN_TH_S`.
-- **A first, blunter patch** that skipped every retry of a down external port: it worked, but a NIC cabled after boot would never train. The cable-aware patch replaced it.
+- **A first, blunter patch** ([patches/gaudi2-port9-skip-down-external.patch](patches/gaudi2-port9-skip-down-external.patch), the one that sat on the server desktop): it skips every retry of a down external port. It works and also applies cleanly to 1.24.2-481, but a NIC cabled after boot never trains while it is in, so it has to come out before you cable one. The cable-aware patch replaced it; the scripts only install the cable-aware one. To try the blunt one by hand: `cd /usr/src/habanalabs-<ver> && sudo patch -p1 -b -z .orig.flapfix < .../gaudi2-port9-skip-down-external.patch`, then `sudo dkms build habanalabs/<ver> --force && sudo dkms install habanalabs/<ver> --force` and reboot. Undo: copy `gaudi2_cn_phy.c.orig.flapfix` back and rebuild the same way.
